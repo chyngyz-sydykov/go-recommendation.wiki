@@ -1,0 +1,519 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>handlers: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/chyngyz-sydykov/go-recommendation/application/handlers/handlers.go (50.0%)</option>
+				
+				<option value="file1">github.com/chyngyz-sydykov/go-recommendation/application/handlers/recommendationHandler.go (100.0%)</option>
+				
+				<option value="file2">github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/postgre.go (0.0%)</option>
+				
+				<option value="file3">github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/sqlite.go (75.0%)</option>
+				
+				<option value="file4">github.com/chyngyz-sydykov/go-recommendation/infrastructure/logger/logger.go (33.3%)</option>
+				
+				<option value="file5">github.com/chyngyz-sydykov/go-recommendation/infrastructure/messagebroker/rabbitmq.go (0.0%)</option>
+				
+				<option value="file6">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/pointcalculator.go (100.0%)</option>
+				
+				<option value="file7">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/repository.go (80.0%)</option>
+				
+				<option value="file8">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/service.go (100.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package handlers
+
+import (
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/logger"
+)
+
+type CommonHandlerInterface interface {
+        HandleError(err error)
+}
+
+type CommonHandler struct {
+        logger logger.LoggerInterface
+}
+
+const INVALID_REQUEST string = "INVALID_REQUEST"
+const RESOURCE_NOT_FOUND string = "RESOURCE_NOT_FOUND"
+const SERVER_ERROR string = "SERVER_ERROR"
+
+func NewCommonHandler(logger logger.LoggerInterface) *CommonHandler <span class="cov8" title="1">{
+
+        return &amp;CommonHandler{logger: logger}
+}</span>
+
+func (c *CommonHandler) HandleError(err error) <span class="cov0" title="0">{
+        c.logger.LogError(err)
+}</span>
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package handlers
+
+import (
+        "encoding/json"
+        "fmt"
+
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/messagebroker"
+        "github.com/chyngyz-sydykov/go-recommendation/internal/recommendation"
+)
+
+type RecommendationHandler struct {
+        service               recommendation.RecommendationServiceInterface
+        MessageBrokerConsumer messagebroker.MessageBrokerConsumerInterface
+        commonHandler         CommonHandlerInterface
+}
+
+func NewRecommendationHandler(commonHandler CommonHandlerInterface, consumer messagebroker.MessageBrokerConsumerInterface, service recommendation.RecommendationServiceInterface) *RecommendationHandler <span class="cov8" title="1">{
+        return &amp;RecommendationHandler{
+                service:               service,
+                MessageBrokerConsumer: consumer,
+                commonHandler:         commonHandler,
+        }
+}</span>
+func (handler *RecommendationHandler) ProcessMessages() error <span class="cov8" title="1">{
+        msgs, err := handler.MessageBrokerConsumer.Consume()
+
+        if err != nil </span><span class="cov8" title="1">{
+                tempError := fmt.Errorf("failed to start consuming messages: %w", err)
+                handler.commonHandler.HandleError(tempError)
+                return tempError
+        }</span>
+        <span class="cov8" title="1">for msg := range msgs </span><span class="cov8" title="1">{
+                fmt.Printf("Message: %s\n", msg.Body)
+                var bookMessage recommendation.BookMessage
+                err := json.Unmarshal(msg.Body, &amp;bookMessage)
+                if err != nil </span><span class="cov8" title="1">{
+                        tempError := fmt.Errorf("failed to unmarshal message: %w", err)
+                        handler.commonHandler.HandleError(tempError)
+                        msg.Reject(false)
+                        continue</span>
+                }
+                <span class="cov8" title="1">recommendation := &amp;recommendation.RecommendationDTO{
+                        BookId: bookMessage.BookId,
+                        Event:  bookMessage.Event,
+                }
+
+                err = handler.service.ProcessMessage(recommendation)
+                if err != nil </span><span class="cov8" title="1">{
+                        tempError := fmt.Errorf("failed to create recommendation: %w", err)
+                        handler.commonHandler.HandleError(tempError)
+                        return tempError
+                }</span>
+
+                <span class="cov8" title="1">msg.Ack(false)</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package db
+
+import (
+        "fmt"
+        "log"
+
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/config"
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/models"
+        "gorm.io/driver/postgres"
+        "gorm.io/gorm"
+)
+
+type Postgres struct {
+        db *gorm.DB
+}
+
+func InitializePostgres(dbConfig *config.PostgreDBConfig) (DatabaseInterface, error) <span class="cov0" title="0">{
+        dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
+                dbConfig.Host, dbConfig.Username, dbConfig.Password, dbConfig.Name, dbConfig.Port)
+
+        db, err := gorm.Open(postgres.Open(dsn), &amp;gorm.Config{})
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal("failed to connect database:", err)
+        }</span>
+        <span class="cov0" title="0">return &amp;Postgres{
+                db: db,
+        }, nil</span>
+
+}
+
+func (sqlite *Postgres) Migrate() <span class="cov0" title="0">{
+        err := sqlite.db.AutoMigrate(&amp;models.Recommendation{})
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal("failed to run migration:", err)
+        }</span>
+        <span class="cov0" title="0">log.Println("Migration completed successfully.")</span>
+}
+
+func (sqlite *Postgres) Upsert(recommendation *models.Recommendation) error <span class="cov0" title="0">{
+        return nil
+}</span>
+
+func (sqlite *Postgres) Close() error <span class="cov0" title="0">{
+        db, err := sqlite.db.DB()
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatalf("Failed to get database instance: %v", err)
+        }</span>
+        <span class="cov0" title="0">if db != nil </span><span class="cov0" title="0">{
+                db.Close()
+        }</span>
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package db
+
+import (
+        "fmt"
+        "log"
+
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/config"
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/models"
+        "gorm.io/driver/sqlite"
+        "gorm.io/gorm"
+        "gorm.io/gorm/clause"
+)
+
+type SqlLite struct {
+        db *gorm.DB
+}
+
+func InitializeSqlLite(dbConfig *config.SqLiteDBConfig) (DatabaseInterface, error) <span class="cov8" title="1">{
+        fullPath := fmt.Sprintf("%s/%s", dbConfig.Path, dbConfig.Name)
+        db, err := gorm.Open(sqlite.Open(fullPath), &amp;gorm.Config{})
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal("failed to connect database:", err)
+        }</span>
+        <span class="cov8" title="1">return &amp;SqlLite{db: db}, nil</span>
+
+}
+
+func (sqlite *SqlLite) Migrate() <span class="cov8" title="1">{
+        err := sqlite.db.AutoMigrate(&amp;models.Recommendation{})
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatal("failed to run migration:", err)
+        }</span>
+        <span class="cov8" title="1">log.Println("Migration completed successfully.")</span>
+}
+
+func (sqlite *SqlLite) Upsert(recommendation *models.Recommendation) error <span class="cov8" title="1">{
+        err := sqlite.db.Transaction(func(tx *gorm.DB) error </span><span class="cov8" title="1">{
+                err := tx.Clauses(clause.OnConflict{
+                        Columns: []clause.Column{{Name: "book_id"}}, // Conflict on `book_id`
+                        DoUpdates: clause.Assignments(map[string]interface{}{
+                                "points": gorm.Expr("points + ?", recommendation.Points), // Increment points
+                        }),
+                }).Create(&amp;recommendation).Error
+
+                if err != nil </span><span class="cov0" title="0">{
+                        return err
+                }</span>
+
+                <span class="cov8" title="1">return nil</span> // Commit transaction
+        })
+
+        <span class="cov8" title="1">if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+func (sqlite *SqlLite) Update(book *models.Recommendation, payload models.Recommendation) error <span class="cov0" title="0">{
+        return nil
+}</span>
+
+func (sqlite *SqlLite) Close() error <span class="cov8" title="1">{
+        db, err := sqlite.db.DB()
+        if err != nil </span><span class="cov0" title="0">{
+                log.Fatalf("Failed to get database instance: %v", err)
+        }</span>
+        <span class="cov8" title="1">if db != nil </span><span class="cov8" title="1">{
+                db.Close()
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package logger
+
+import (
+        "log"
+        "os"
+)
+
+type Logger struct {
+}
+
+type LoggerInterface interface {
+        LogError(err error)
+}
+
+func NewLogger() *Logger <span class="cov8" title="1">{
+        return &amp;Logger{}
+}</span>
+
+func (l *Logger) LogError(err error) <span class="cov0" title="0">{
+        errorLog := log.New(os.Stderr, "ERROR: ", log.Ldate|log.Ltime)
+        errorLog.Printf("error: %s", err.Error())
+}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package messagebroker
+
+import (
+        "fmt"
+
+        amqp "github.com/rabbitmq/amqp091-go"
+)
+
+type RabbitMQConsumer struct {
+        connection *amqp.Connection
+        channel    *amqp.Channel
+        queueName  string
+}
+
+func NewRabbitMQConsumer(url, queueName string) (MessageBrokerConsumerInterface, error) <span class="cov0" title="0">{
+        connection, err := amqp.Dial(url)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to connect to RabbitMQ: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">channel, err := connection.Channel()
+        if err != nil </span><span class="cov0" title="0">{
+                connection.Close()
+                return nil, fmt.Errorf("failed to open a channel: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return &amp;RabbitMQConsumer{
+                connection: connection,
+                channel:    channel,
+                queueName:  queueName,
+        }, nil</span>
+}
+
+func (consumer *RabbitMQConsumer) InitializeMessageBroker() {<span class="cov0" title="0">
+}</span>
+
+func (consumer *RabbitMQConsumer) Consume() (&lt;-chan amqp.Delivery, error) <span class="cov0" title="0">{
+        msgs, err := consumer.channel.Consume(
+                consumer.queueName,
+                "",
+                false,
+                false,
+                false,
+                false,
+                nil,
+        )
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("failed to start consuming messages: %w", err)
+        }</span>
+
+        <span class="cov0" title="0">return msgs, nil</span>
+}
+
+func (consumer *RabbitMQConsumer) Close() <span class="cov0" title="0">{
+        if consumer.channel != nil </span><span class="cov0" title="0">{
+                consumer.channel.Close()
+        }</span>
+        <span class="cov0" title="0">if consumer.connection != nil </span><span class="cov0" title="0">{
+                consumer.connection.Close()
+        }</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package recommendation
+
+import "fmt"
+
+type PointCalculator struct {
+        BookUpdated int
+        BookRated   int
+}
+
+var pointsMap = map[string]int{
+        "bookUpdated": 1,
+        "bookRated":   3,
+}
+
+func NewPointCalculator() *PointCalculator <span class="cov8" title="1">{
+        return &amp;PointCalculator{}
+}</span>
+
+func (pc *PointCalculator) GetPoint(eventName string) (int, error) <span class="cov8" title="1">{
+        if point, ok := pointsMap[eventName]; ok </span><span class="cov8" title="1">{
+                return point, nil
+        }</span>
+        <span class="cov8" title="1">return 0, fmt.Errorf("point cannot be generated for following event '%s'", eventName)</span>
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package recommendation
+
+import (
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db"
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/models"
+)
+
+type RecommendationRepository struct {
+        db db.DatabaseInterface
+}
+
+func NewRecommendationRepository(db db.DatabaseInterface) *RecommendationRepository <span class="cov8" title="1">{
+        return &amp;RecommendationRepository{db: db}
+}</span>
+
+func (repository *RecommendationRepository) Upsert(recommendation *models.Recommendation) error <span class="cov8" title="1">{
+        err := repository.db.Upsert(recommendation)
+        if err != nil </span><span class="cov0" title="0">{
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package recommendation
+
+import (
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db"
+        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/models"
+)
+
+type RecommendationServiceInterface interface {
+        ProcessMessage(recommendation *RecommendationDTO) error
+}
+
+type RecommendationService struct {
+        repository RecommendationRepository
+        calculator PointCalculator
+}
+
+func NewRecommendationService(db db.DatabaseInterface) *RecommendationService <span class="cov8" title="1">{
+        repository := NewRecommendationRepository(db)
+        calculator := NewPointCalculator()
+        return &amp;RecommendationService{
+                repository: *repository,
+                calculator: *calculator,
+        }
+}</span>
+
+func (service *RecommendationService) ProcessMessage(RecommendationDTO *RecommendationDTO) error <span class="cov8" title="1">{
+        err := service.assignPointByEventName(RecommendationDTO)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+        <span class="cov8" title="1">recommendation := service.mapToGorm(RecommendationDTO)
+        return service.repository.Upsert(recommendation)</span>
+}
+
+func (service *RecommendationService) assignPointByEventName(RecommendationDTO *RecommendationDTO) error <span class="cov8" title="1">{
+        points, err := service.calculator.GetPoint(RecommendationDTO.Event)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">RecommendationDTO.Points = points
+        return nil</span>
+}
+
+func (service *RecommendationService) mapToGorm(RecommendationDTO *RecommendationDTO) *models.Recommendation <span class="cov8" title="1">{
+        var recommendation models.Recommendation
+        recommendation.BookId = RecommendationDTO.BookId
+        recommendation.Points = RecommendationDTO.Points
+        return &amp;recommendation
+}</span>
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
