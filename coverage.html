@@ -59,19 +59,17 @@
 				
 				<option value="file1">github.com/chyngyz-sydykov/go-recommendation/application/handlers/recommendationHandler.go (100.0%)</option>
 				
-				<option value="file2">github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/postgre.go (0.0%)</option>
+				<option value="file2">github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/sqlite.go (75.0%)</option>
 				
-				<option value="file3">github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/sqlite.go (75.0%)</option>
+				<option value="file3">github.com/chyngyz-sydykov/go-recommendation/infrastructure/logger/logger.go (33.3%)</option>
 				
-				<option value="file4">github.com/chyngyz-sydykov/go-recommendation/infrastructure/logger/logger.go (33.3%)</option>
+				<option value="file4">github.com/chyngyz-sydykov/go-recommendation/infrastructure/messagebroker/rabbitmq.go (75.0%)</option>
 				
-				<option value="file5">github.com/chyngyz-sydykov/go-recommendation/infrastructure/messagebroker/rabbitmq.go (0.0%)</option>
+				<option value="file5">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/pointcalculator.go (100.0%)</option>
 				
-				<option value="file6">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/pointcalculator.go (100.0%)</option>
+				<option value="file6">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/repository.go (80.0%)</option>
 				
-				<option value="file7">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/repository.go (80.0%)</option>
-				
-				<option value="file8">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/service.go (100.0%)</option>
+				<option value="file7">github.com/chyngyz-sydykov/go-recommendation/internal/recommendation/service.go (100.0%)</option>
 				
 				</select>
 			</div>
@@ -158,7 +156,6 @@ func (handler *RecommendationHandler) ProcessMessages() error <span class="cov8"
                         BookId: bookMessage.BookId,
                         Event:  bookMessage.Event,
                 }
-
                 err = handler.service.ProcessMessage(recommendation)
                 if err != nil </span><span class="cov8" title="1">{
                         tempError := fmt.Errorf("failed to create recommendation: %w", err)
@@ -173,60 +170,6 @@ func (handler *RecommendationHandler) ProcessMessages() error <span class="cov8"
 </pre>
 		
 		<pre class="file" id="file2" style="display: none">package db
-
-import (
-        "fmt"
-        "log"
-
-        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/config"
-        "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db/models"
-        "gorm.io/driver/postgres"
-        "gorm.io/gorm"
-)
-
-type Postgres struct {
-        db *gorm.DB
-}
-
-func InitializePostgres(dbConfig *config.PostgreDBConfig) (DatabaseInterface, error) <span class="cov0" title="0">{
-        dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
-                dbConfig.Host, dbConfig.Username, dbConfig.Password, dbConfig.Name, dbConfig.Port)
-
-        db, err := gorm.Open(postgres.Open(dsn), &amp;gorm.Config{})
-        if err != nil </span><span class="cov0" title="0">{
-                log.Fatal("failed to connect database:", err)
-        }</span>
-        <span class="cov0" title="0">return &amp;Postgres{
-                db: db,
-        }, nil</span>
-
-}
-
-func (sqlite *Postgres) Migrate() <span class="cov0" title="0">{
-        err := sqlite.db.AutoMigrate(&amp;models.Recommendation{})
-        if err != nil </span><span class="cov0" title="0">{
-                log.Fatal("failed to run migration:", err)
-        }</span>
-        <span class="cov0" title="0">log.Println("Migration completed successfully.")</span>
-}
-
-func (sqlite *Postgres) Upsert(recommendation *models.Recommendation) error <span class="cov0" title="0">{
-        return nil
-}</span>
-
-func (sqlite *Postgres) Close() error <span class="cov0" title="0">{
-        db, err := sqlite.db.DB()
-        if err != nil </span><span class="cov0" title="0">{
-                log.Fatalf("Failed to get database instance: %v", err)
-        }</span>
-        <span class="cov0" title="0">if db != nil </span><span class="cov0" title="0">{
-                db.Close()
-        }</span>
-        <span class="cov0" title="0">return nil</span>
-}
-</pre>
-		
-		<pre class="file" id="file3" style="display: none">package db
 
 import (
         "fmt"
@@ -298,7 +241,7 @@ func (sqlite *SqlLite) Close() error <span class="cov8" title="1">{
 }
 </pre>
 		
-		<pre class="file" id="file4" style="display: none">package logger
+		<pre class="file" id="file3" style="display: none">package logger
 
 import (
         "log"
@@ -322,7 +265,7 @@ func (l *Logger) LogError(err error) <span class="cov0" title="0">{
 }</span>
 </pre>
 		
-		<pre class="file" id="file5" style="display: none">package messagebroker
+		<pre class="file" id="file4" style="display: none">package messagebroker
 
 import (
         "fmt"
@@ -336,19 +279,19 @@ type RabbitMQConsumer struct {
         queueName  string
 }
 
-func NewRabbitMQConsumer(url, queueName string) (MessageBrokerConsumerInterface, error) <span class="cov0" title="0">{
+func NewRabbitMQConsumer(url, queueName string) (MessageBrokerConsumerInterface, error) <span class="cov8" title="1">{
         connection, err := amqp.Dial(url)
         if err != nil </span><span class="cov0" title="0">{
                 return nil, fmt.Errorf("failed to connect to RabbitMQ: %w", err)
         }</span>
 
-        <span class="cov0" title="0">channel, err := connection.Channel()
+        <span class="cov8" title="1">channel, err := connection.Channel()
         if err != nil </span><span class="cov0" title="0">{
                 connection.Close()
                 return nil, fmt.Errorf("failed to open a channel: %w", err)
         }</span>
 
-        <span class="cov0" title="0">return &amp;RabbitMQConsumer{
+        <span class="cov8" title="1">return &amp;RabbitMQConsumer{
                 connection: connection,
                 channel:    channel,
                 queueName:  queueName,
@@ -358,7 +301,7 @@ func NewRabbitMQConsumer(url, queueName string) (MessageBrokerConsumerInterface,
 func (consumer *RabbitMQConsumer) InitializeMessageBroker() {<span class="cov0" title="0">
 }</span>
 
-func (consumer *RabbitMQConsumer) Consume() (&lt;-chan amqp.Delivery, error) <span class="cov0" title="0">{
+func (consumer *RabbitMQConsumer) Consume() (&lt;-chan amqp.Delivery, error) <span class="cov8" title="1">{
         msgs, err := consumer.channel.Consume(
                 consumer.queueName,
                 "",
@@ -372,20 +315,20 @@ func (consumer *RabbitMQConsumer) Consume() (&lt;-chan amqp.Delivery, error) <sp
                 return nil, fmt.Errorf("failed to start consuming messages: %w", err)
         }</span>
 
-        <span class="cov0" title="0">return msgs, nil</span>
+        <span class="cov8" title="1">return msgs, nil</span>
 }
 
-func (consumer *RabbitMQConsumer) Close() <span class="cov0" title="0">{
-        if consumer.channel != nil </span><span class="cov0" title="0">{
+func (consumer *RabbitMQConsumer) Close() <span class="cov8" title="1">{
+        if consumer.channel != nil </span><span class="cov8" title="1">{
                 consumer.channel.Close()
         }</span>
-        <span class="cov0" title="0">if consumer.connection != nil </span><span class="cov0" title="0">{
+        <span class="cov8" title="1">if consumer.connection != nil </span><span class="cov8" title="1">{
                 consumer.connection.Close()
         }</span>
 }
 </pre>
 		
-		<pre class="file" id="file6" style="display: none">package recommendation
+		<pre class="file" id="file5" style="display: none">package recommendation
 
 import "fmt"
 
@@ -411,7 +354,7 @@ func (pc *PointCalculator) GetPoint(eventName string) (int, error) <span class="
 }
 </pre>
 		
-		<pre class="file" id="file7" style="display: none">package recommendation
+		<pre class="file" id="file6" style="display: none">package recommendation
 
 import (
         "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db"
@@ -435,7 +378,7 @@ func (repository *RecommendationRepository) Upsert(recommendation *models.Recomm
 }
 </pre>
 		
-		<pre class="file" id="file8" style="display: none">package recommendation
+		<pre class="file" id="file7" style="display: none">package recommendation
 
 import (
         "github.com/chyngyz-sydykov/go-recommendation/infrastructure/db"
